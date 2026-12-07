@@ -84,4 +84,33 @@ class JobTest < ActiveSupport::TestCase
     assert_equal "error", @job.status
     assert_includes @job.results["errors"], "Failed to download"
   end
+
+  test 'details omits archive-order zip metadata without changing stored results' do
+    diff = {
+      'details' => [
+        {
+          'source1' => 'zipinfo -v {}',
+          'source2' => 'zipinfo -v {}',
+          'unified_diff' => "@@ -1 +1 @@\n-old metadata\n+new metadata\n"
+        },
+        {
+          'source1' => 'zipnote {}',
+          'source2' => 'zipnote {}',
+          'unified_diff' => "@@ -1,2 +1,2 @@\n-Filename: old.txt\n+Filename: unrelated.txt\n"
+        },
+        {
+          'source1' => 'package/one.txt',
+          'source2' => 'package/one.txt',
+          'unified_diff' => "@@ -1 +1 @@\n-one\n+two\n"
+        }
+      ]
+    }
+    job = Job.new(url_1: 'https://example.com/a.zip', url_2: 'https://example.com/b.zip', results: { 'diff' => diff })
+
+    assert_includes job.details, 'diff --git a/package/one.txt b/package/one.txt'
+    assert_includes job.details, '+two'
+    assert_not_includes job.details, 'unrelated.txt'
+    assert_not_includes job.details, 'new metadata'
+    assert_equal 'zipinfo -v {}', job.results['diff']['details'].first['source1']
+  end
 end

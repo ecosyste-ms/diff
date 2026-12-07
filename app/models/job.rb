@@ -1,4 +1,6 @@
 class Job < ApplicationRecord
+  ZIP_METADATA_SOURCE = /\A(?:zipinfo|zipnote)(?:\s|\z)/.freeze
+
   validates_presence_of :url_1, :url_2
   validates_uniqueness_of :id
   validate :urls_are_remote
@@ -64,8 +66,18 @@ class Job < ApplicationRecord
   end
 
   def details
-    return nil if results["diff"].nil?
-    result = Diffoscope::Result.new(results["diff"], source1: basename_1, source2: basename_2)
+    diff = results["diff"]
+    return nil if diff.nil?
+
+    # zipinfo and zipnote follow physical archive order, so inserted entries make unrelated filenames appear paired.
+    if diff["details"]
+      details = diff["details"].reject do |detail|
+        detail["source1"].to_s.match?(ZIP_METADATA_SOURCE)
+      end
+      diff = diff.merge("details" => details)
+    end
+
+    result = Diffoscope::Result.new(diff, source1: basename_1, source2: basename_2)
     result.to_unified_diff
   end
 
