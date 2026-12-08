@@ -72,5 +72,10 @@ COPY --from=builder /usr/local/bundle /usr/local/bundle
 # Copy application code
 COPY --from=builder $APP_ROOT $APP_ROOT
 
+RUN adduser -D app \
+ && mkdir -p tmp/pids log \
+ && chown -R app tmp log db/schema.rb
+USER app
+
 # Startup
 CMD ["bin/docker-start"]
